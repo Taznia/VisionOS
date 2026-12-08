@@ -87,10 +87,32 @@ The suites cover tracking and camera failures, desktop dispatch and disarm, pose
 
 ## Architecture
 
-```text
-Webcam -> OpenCV -> MediaPipe Hand Landmarker -> timed intent gate -> Windows shortcut
-                                            |-> WebSocket -> React gesture matcher
-                                                         |-> Air Canvas and Three.js
+```mermaid
+flowchart LR
+    subgraph hosted["Hosted services"]
+        landing["Vercel<br/>Public landing page"]
+        google["Google OAuth"]
+    end
+
+    subgraph pc["Your Windows PC"]
+        camera["Webcam"]
+        tracking["OpenCV + MediaPipe<br/>Hand landmarks"]
+        service["FastAPI on 127.0.0.1:8000<br/>Sessions and gesture controls"]
+        workspace["React workspace<br/>Air Canvas, Gesture Lab, and 3D Studio"]
+        database[("SQLite<br/>Saved poses and actions by account")]
+        desktop["Foreground Windows app"]
+
+        camera -->|Camera frames| tracking
+        tracking -->|Landmarks| service
+        service -->|Authenticated WebSocket| workspace
+        workspace -->|HTTP API requests| service
+        service <-->|Read and write gestures| database
+        service -->|Pinch-triggered shortcut| desktop
+    end
+
+    landing -.->|Links to local setup| workspace
+    workspace <-->|Browser sign-in and redirect| google
+    service <-->|Exchange code and verify identity| google
 ```
 
-The service binds to `127.0.0.1`. Sign-in protects tracking state and landmark streams. A separate per-session token verifies control requests and the WebSocket handshake. The local server stores explicitly saved landmark examples by account. Camera frames stay in the vision service's memory during hand detection.
+The workspace sends camera and control requests to FastAPI. The webcam feed stays in the local vision pipeline. Gesture Lab stores saved poses and actions by account in SQLite on the same PC.
