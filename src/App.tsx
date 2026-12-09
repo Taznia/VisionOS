@@ -2,10 +2,9 @@ import { lazy, Suspense, useCallback, useEffect, useMemo, useRef, useState } fro
 import { Camera, Hand, Pause, PenLine, Play, RotateCcw, Save, Square, Trash2 } from "lucide-react";
 import {
   deleteGestureBinding, getGestureBindings, getHealth, getSessionToken, getWebSocketUrl,
-  importGestureBindings, postControl, putGestureBinding, SignInRequired
+  importGestureBindings, postControl, putGestureBinding
 } from "./api";
-import type { Account } from "./api";
-import { accountStorage } from "./accountStorage";
+import { localPreferences } from "./accountStorage";
 import AirCanvas from "./components/AirCanvas";
 import type { Stroke } from "./components/AirCanvas";
 import HandViz from "./components/HandViz";
@@ -44,13 +43,8 @@ function timestampLabel(time: number) {
   return new Date(time).toLocaleTimeString([], { hour: "2-digit", minute: "2-digit", second: "2-digit" });
 }
 
-export default function App({ account, onExpired, onSignOut }: {
-  account: Account;
-  onExpired: () => void;
-  onSignOut: () => Promise<void>;
-}) {
-  const [storage] = useState(() => accountStorage(account.id));
-  const [signingOut, setSigningOut] = useState(false);
+export default function App() {
+  const [storage] = useState(localPreferences);
   const [page, setPage] = useState<PageId>(() => {
     const hash = window.location.hash.replace("#", "") as PageId;
     return navigation.some((item) => item.id === hash) ? hash : "workspace";
@@ -108,15 +102,14 @@ export default function App({ account, onExpired, onSignOut }: {
           setBindings(saved);
           setBindingsReady(true);
         }
-      } catch (error) {
+      } catch {
         if (!active) return;
-        if (error instanceof SignInRequired) onExpired();
-        else setBindingsError("Saved gestures could not be loaded. Retry to reconnect to the local database.");
+        setBindingsError("Saved gestures could not be loaded. Retry to reconnect to the local database.");
       }
     }
     void loadBindings();
     return () => { active = false; };
-  }, [loadAttempt, onExpired, storage, token]);
+  }, [loadAttempt, storage, token]);
 
   async function saveBinding(binding: GestureBinding) {
     const saved = await putGestureBinding(token, binding);
@@ -198,14 +191,13 @@ export default function App({ account, onExpired, onSignOut }: {
       });
     } catch (error) {
       if (generation === connectionGeneration.current) {
-        if (error instanceof SignInRequired) onExpired();
-        else setNotice(error instanceof Error ? error.message : "The local request failed.");
+        setNotice(error instanceof Error ? error.message : "The local request failed.");
       }
     } finally {
       controlRequest.current = null;
       setControlPending(false);
     }
-  }, [acceptState, addEvent, connected, onExpired, token]);
+  }, [acceptState, addEvent, connected, token]);
 
   useEffect(() => {
     let active = true;
@@ -214,7 +206,7 @@ export default function App({ account, onExpired, onSignOut }: {
     const tracker = new WorkspaceHandTracker();
     const connect = async () => {
       try {
-        const sessionToken = await getSessionToken(account.id);
+        const sessionToken = await getSessionToken();
         const health = await getHealth();
         if (!active) return;
         setToken(sessionToken);
@@ -254,12 +246,8 @@ export default function App({ account, onExpired, onSignOut }: {
           if (payload.event) addEvent(payload.event);
           if (payload.type === "error" && payload.message) setNotice(payload.message);
         };
-      } catch (error) {
+      } catch {
         if (!active) return;
-        if (error instanceof SignInRequired) {
-          onExpired();
-          return;
-        }
         setConnected(false);
         reconnectTimer = window.setTimeout(connect, 3000);
       }
@@ -270,7 +258,7 @@ export default function App({ account, onExpired, onSignOut }: {
       window.clearTimeout(reconnectTimer);
       socket?.close();
     };
-  }, [acceptState, account.id, addEvent, onExpired]);
+  }, [acceptState, addEvent]);
 
   useEffect(() => {
     const refresh = () => refreshWindowFocus((version) => version + 1);
@@ -427,7 +415,7 @@ export default function App({ account, onExpired, onSignOut }: {
     <div className={`app-shell ${reducedMotion ? "reduce-motion" : ""}`}>
       <aside className="sidebar">
         <div className="brand">
-          <a className="workspace-brand" href="/#home">VisionOS</a>
+          <a className="workspace-brand" href="/#workspace">VisionOS</a>
         </div>
         <nav className="main-nav" aria-label="Main navigation">
           {navigation.map(({ id, label }) => (
@@ -458,18 +446,6 @@ export default function App({ account, onExpired, onSignOut }: {
       <main className="main">
         <header className="topbar">
           <span className="topbar-tag">{navigation.find(({ id }) => id === page)?.label}</span>
-          <div className="topbar-right">
-            {account.email && <span className="account-email" title={account.email}>{account.email}</span>}
-            <button className="button button-ghost" disabled={signingOut} onClick={async () => {
-              setSigningOut(true);
-              try {
-                await onSignOut();
-              } catch (error) {
-                setNotice(error instanceof Error ? error.message : "Sign-out could not be completed.");
-                setSigningOut(false);
-              }
-            }}>{signingOut ? "Signing out..." : "Sign out"}</button>
-          </div>
         </header>
 
         <div className="page-content">

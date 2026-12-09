@@ -78,7 +78,7 @@ export default function GestureBuilder({ hands, aspect, bindings, ready, loadErr
     void persist(async () => {
       await onSave(binding);
       setEditing(binding.id);
-      setStatus(`Saved “${binding.name}” to your account on this device.`);
+      setStatus(`Saved “${binding.name}” on this device.`);
     });
   }
 

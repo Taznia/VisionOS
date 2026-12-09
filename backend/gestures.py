@@ -1,4 +1,4 @@
-"""Account-scoped storage for the Gesture Lab."""
+"""Local storage for the Gesture Lab."""
 
 import sqlite3
 from contextlib import closing, contextmanager
@@ -8,6 +8,7 @@ from typing import Annotated, Literal
 from pydantic import BaseModel, Field, FiniteFloat, StringConstraints
 
 DATABASE = Path(__file__).resolve().parent / "data" / "gestures.sqlite3"
+LOCAL_PROFILE = "local"
 GestureId = Annotated[str, StringConstraints(min_length=1, max_length=64, pattern=r"^[a-zA-Z0-9_-]+$")]
 Example = Annotated[list[FiniteFloat], Field(min_length=40, max_length=40)]
 
@@ -31,6 +32,15 @@ def database():
             )
         """)
         yield connection
+
+
+def migrate_local_profile() -> None:
+    """Carry over a single previous profile without mixing separate users' data."""
+    with database() as connection:
+        connection.execute("""
+            UPDATE gestures SET account = ?
+            WHERE account != ? AND (SELECT COUNT(DISTINCT account) FROM gestures) = 1
+        """, (LOCAL_PROFILE, LOCAL_PROFILE))
 
 
 def load(account: str) -> list[GestureBinding]:

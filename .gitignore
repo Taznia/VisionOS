@@ -8,7 +8,6 @@ backend/data/
 models/*.task
 .env
 .env.*
-!.env.example
 .vercel/
 *.sqlite*
 *.tsbuildinfo

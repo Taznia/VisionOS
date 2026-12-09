@@ -1,7 +1,6 @@
 import type { CSSProperties } from "react";
 import HandViz from "./HandViz";
 import type { Hand } from "../types";
-import type { Account } from "../api";
 import "@fontsource-variable/dm-sans";
 import "./landing.css";
 
@@ -32,19 +31,7 @@ const petals = Array.from({ length: 24 }, (_, index) => ({
   "--drift": `${30 + index % 5 * 16}px`
 }) as CSSProperties);
 
-export default function Landing({
-  account, configured, loading, unavailable, onOpen, onRetry, signInUrl, notice, hosted = false
-}: {
-  account?: Account | null;
-  configured?: boolean;
-  loading?: boolean;
-  unavailable?: boolean;
-  onOpen?: () => void;
-  onRetry?: () => void;
-  signInUrl?: string;
-  notice?: string;
-  hosted?: boolean;
-}) {
+export default function Landing() {
   return (
     <div className="landing" id="home">
       <header className="landing-header">
@@ -70,15 +57,9 @@ export default function Landing({
               <h1 id="landing-title">Control your workspace <em>with hand gestures</em></h1>
               <p>VisionOS uses your webcam to track your hands in real time. Pinch to draw, teach the app your own poses, or manipulate 3D objects without touching a mouse.</p>
               <div className="landing-access">
-                {hosted ? <a className="landing-primary" href="https://github.com/Taznia/VisionOS#run-locally">Set up VisionOS on Windows</a>
-                  : account ? <button className="landing-primary" onClick={onOpen}>Open workspace</button>
-                  : configured ? <a className="landing-primary" href={signInUrl}>Sign in with Google</a>
-                  : <button className="landing-primary" disabled>{loading ? "Checking sign-in..." : "Sign in with Google"}</button>}
-                {unavailable && <button className="landing-retry" onClick={onRetry}>Retry connection</button>}
+                <a className="landing-primary" href="https://github.com/Taznia/VisionOS#run-locally">Set up VisionOS on Windows</a>
               </div>
-              {hosted
-                ? <p className="landing-notice">This site previews VisionOS. Camera tracking, saved gestures and Windows shortcuts run on your PC.</p>
-                : notice && <p className="landing-notice" role="status">{notice}</p>}
+              <p className="landing-notice">This site previews VisionOS. Camera tracking, saved gestures and Windows shortcuts run on your PC.</p>
             </div>
             <div className="landing-demo">
               <div className="landing-demo-copy">
@@ -102,7 +83,7 @@ export default function Landing({
           <h2 id="capabilities-title">What you can do in VisionOS</h2>
           <div>
             <article><h3>Air Canvas</h3><p>Draw with your index finger while pinching. Release to reposition, pause anytime, and export the drawing as a PNG.</p></article>
-            <article><h3>Gesture Lab</h3><p>Record examples of a pose, name it, and assign a workspace action. Saved gestures are restored when you sign in on this installation.</p></article>
+            <article><h3>Gesture Lab</h3><p>Record examples of a pose, name it, and assign a workspace action. Saved gestures are restored the next time you open VisionOS on this PC.</p></article>
             <article><h3>Spatial Studio</h3><p>Grab a cube or sphere with one hand to move and rotate it. Pinch with both hands to resize it.</p></article>
             <article><h3>Windows Desktop Gestures</h3><p>Use a single pinch to page down in a supported browser or PDF reader, or to advance in a supported image viewer.</p></article>
           </div>
@@ -110,7 +91,7 @@ export default function Landing({
         <section className="landing-setup" id="getting-started" aria-labelledby="getting-started-title">
           <h2 id="getting-started-title">Get started</h2>
           <ol>
-            <li>Sign in with Google to open your workspace.</li>
+            <li>Install and start VisionOS on your Windows PC.</li>
             <li>Start the camera and hold one hand where it can see you.</li>
             <li>Choose Air Canvas, Gesture Lab, or 3D Studio. Find Windows controls in Settings.</li>
           </ol>

@@ -5,16 +5,17 @@ const KEYS = [
 
 export type Preferences = Pick<Storage, "getItem" | "setItem" | "removeItem">;
 
-export function accountStorage(accountId: string): Preferences {
+export function localPreferences(): Preferences {
   const storage = window.localStorage;
-  const prefix = `visionos.account.${accountId}.`;
-  // Keep pre-sign-in preferences with the first signed-in account on this browser.
-  if (!storage.getItem("visionos.preferences-owner")) {
+  const prefix = "visionos.local.";
+  if (!storage.getItem("visionos.local.migrated")) {
+    const previousOwner = storage.getItem("visionos.preferences-owner");
     for (const key of KEYS) {
-      const oldValue = storage.getItem(key);
+      const oldKey = previousOwner ? `visionos.account.${previousOwner}.${key}` : key;
+      const oldValue = storage.getItem(oldKey);
       if (oldValue !== null && storage.getItem(prefix + key) === null) storage.setItem(prefix + key, oldValue);
     }
-    storage.setItem("visionos.preferences-owner", accountId);
+    storage.setItem("visionos.local.migrated", "1");
   }
   return {
     getItem: (key) => storage.getItem(prefix + key),

@@ -652,10 +652,6 @@ kbd {
 .workspace-brand {
   color: #f5f8fa; font-size: 23px; font-weight: 660; letter-spacing: -.055em; text-decoration: none;
 }
-.account-email {
-  max-width: min(240px, 45vw); overflow: hidden; text-overflow: ellipsis; white-space: nowrap;
-  font-size: 13px; color: var(--muted);
-}
 .workspace-loading { display: grid; place-items: center; min-height: 100svh; color: var(--muted); }
 .topbar-right { margin-left: auto; }
 @media (min-width: 721px) and (max-width: 1040px) {
