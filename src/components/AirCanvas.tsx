@@ -1,8 +1,9 @@
 import { useCallback, useEffect, useRef } from "react";
 import type { PointerEvent as ReactPointerEvent, RefObject } from "react";
 import type { WorkspaceHand } from "../handTracking";
+import { AirPen } from "../airPen";
+import type { Point } from "../airPen";
 
-type Point = { x: number; y: number };
 export type Stroke = { color: string; width: number; points: Point[]; smooth?: boolean };
 
 function midpoint(a: Point, b: Point): Point {
@@ -34,10 +35,10 @@ export default function AirCanvas({
   lineWidth: number;
   trackingLabel: string;
 }) {
-  const handStrokeRef = useRef<{ id: number; stroke: Stroke; lastSeenAt: number } | null>(null);
+  const handStrokeRef = useRef<{ id: symbol; stroke: Stroke } | null>(null);
   const pointerStrokeRef = useRef<{ id: number; stroke: Stroke } | null>(null);
   const cursorRef = useRef<HTMLSpanElement>(null);
-  const pinching = useRef(false);
+  const pen = useRef(new AirPen());
   const sizeRef = useRef({ width: 1, height: 1 });
 
   const paintSegment = useCallback(
@@ -142,6 +143,7 @@ export default function AirCanvas({
   }, [canvasRef, redraw]);
 
   useEffect(() => {
+    pen.current.reset();
     handStrokeRef.current = null;
     pointerStrokeRef.current = null;
     redraw();
@@ -165,35 +167,30 @@ export default function AirCanvas({
       if (active) paintTail(context, active.stroke);
       handStrokeRef.current = null;
     };
-    const hand = hands.find(({ id, observed }) => observed && id === active?.id) ?? hands.find(({ observed }) => observed);
-    const tip = drawing ? hand?.landmarks[8] : undefined;
-    cursor.hidden = !tip;
-    if (!tip) {
-      pinching.current = false;
+    if (!drawing || paused) pen.current.reset();
+    const sample = drawing && !paused
+      ? pen.current.update(hands, performance.now(), sizeRef.current, pinchOnly, pinchThreshold)
+      : null;
+    cursor.hidden = !sample;
+    cursor.classList.toggle("drawing", Boolean(sample?.stroke));
+    if (!sample) {
       finishStroke();
       return;
     }
 
-    const point = { x: Math.min(1, Math.max(0, tip[0])), y: Math.min(1, Math.max(0, tip[1])) };
+    const { point, stroke: id } = sample;
     cursor.style.left = `${point.x * 100}%`;
     cursor.style.top = `${point.y * 100}%`;
-    const stayingPinched = pinching.current && active?.id === hand?.id;
-    pinching.current = !paused && Boolean(hand && hand.pinch < pinchThreshold + (stayingPinched ? 0.1 : 0));
-    const inking = !paused && (!pinchOnly || pinching.current);
-    cursor.classList.toggle("drawing", inking);
-
-    if (!hand || !inking) {
+    if (!id) {
       finishStroke();
       return;
     }
-    const previous = active && active.stroke.points[active.stroke.points.length - 1];
-    const gap = active ? hand.observedAt - active.lastSeenAt : 0;
-    if (!active || !previous || active.id !== hand.id || gap > 300) {
+    if (!active || active.id !== id) {
       finishStroke();
-      handStrokeRef.current = { id: hand.id, lastSeenAt: hand.observedAt, stroke: { color, width: lineWidth, points: [point], smooth: true } };
+      handStrokeRef.current = { id, stroke: { color, width: lineWidth, points: [point], smooth: true } };
       return;
     }
-    active.lastSeenAt = hand.observedAt;
+    const previous = active.stroke.points[active.stroke.points.length - 1];
     const { width, height } = sizeRef.current;
     const travel = Math.hypot((point.x - previous.x) * width, (point.y - previous.y) * height);
     if (travel < 1) return;

@@ -491,7 +491,7 @@ export default function App() {
                   </div>
 
                   <div
-                    className="camera-stage"
+                    className={`camera-stage${drawMode ? " is-drawing" : ""}`}
                     style={{ aspectRatio: state.width && state.height ? `${state.width} / ${state.height}` : "4 / 3" }}
                   >
                     {!workspaceHands.length && (!drawMode || state.error) && (
